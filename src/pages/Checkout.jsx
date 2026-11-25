@@ -4,21 +4,31 @@ import { FiCheckCircle, FiCreditCard, FiLock, FiTag, FiTruck } from 'react-icons
 import SectionTitle from '../components/SectionTitle'
 import logo from '../assets/logo.jpg'
 import { useCart } from '../context/CartContext'
-import { api, formatPrice, shippingFor } from '../services/api'
+import { api, errorMessage, formatPrice, NO_DATA, shippingFor, useApi } from '../services/api'
 
-const fields = [
-  { name: 'name', label: 'Full name', autoComplete: 'name', span: 2 },
-  { name: 'phone', label: 'Phone', type: 'tel', autoComplete: 'tel', pattern: '[0-9+ ]{10,15}' },
-  { name: 'email', label: 'Email', type: 'email', autoComplete: 'email' },
-  { name: 'address', label: 'Address', autoComplete: 'street-address', span: 2 },
-  { name: 'city', label: 'City', autoComplete: 'address-level2' },
-  { name: 'state', label: 'State', autoComplete: 'address-level1' },
-  { name: 'pincode', label: 'Pincode', autoComplete: 'postal-code', pattern: '[0-9]{6}' },
-]
+// The shipping fields come from the BuildFree "paymentform" form. This turns a BuildFree field
+// into input props: right input type, autofill hint and a simple format check.
+const fieldLabel = (f) => (f.label || f.name).replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, (c) => c.toUpperCase())
+
+const inputProps = (f) => {
+  const key = f.name.toLowerCase()
+  const props = { name: f.name, required: f.required, placeholder: f.placeholder ?? undefined }
+  if (f.type === 'EMAIL') return { ...props, type: 'email', autoComplete: 'email' }
+  if (f.type === 'NUMBER') {
+    if (key.includes('phone') || key.includes('mobile')) return { ...props, type: 'tel', inputMode: 'numeric', autoComplete: 'tel', pattern: '[0-9+ ]{10,15}' }
+    if (key.includes('pin')) return { ...props, inputMode: 'numeric', autoComplete: 'postal-code', pattern: '[0-9]{6}' }
+    return { ...props, inputMode: 'numeric', pattern: '[0-9]*' }
+  }
+  const auto = { name: 'name', city: 'address-level2', state: 'address-level1', address: 'street-address' }[key]
+  return { ...props, type: 'text', autoComplete: auto }
+}
+
+// Pick a value from the submitted form by field type / name (field names come from BuildFree)
+const pick = (fields, customer, test) => customer[fields.find(test)?.name] ?? ''
 
 const methods = [
   { id: 'online', icon: FiCreditCard, title: 'Pay Online', text: 'UPI, cards, net banking & wallets – secured by Razorpay' },
-  { id: 'cod', icon: FiTruck, title: 'Cash on Delivery', text: 'Pay when your order arrives' },
+  // { id: 'cod', icon: FiTruck, title: 'Cash on Delivery', text: 'Pay when your order arrives' },
 ]
 
 // Razorpay Checkout script is loaded only when the customer pays
@@ -34,6 +44,7 @@ const loadRazorpay = () =>
 
 export default function Checkout() {
   const { state } = useLocation()
+  const { data: fields, loading: formLoading, error: formError } = useApi(api.getOrderForm)
   const cart = useCart()
   const [method, setMethod] = useState('online')
   const [coupon, setCoupon] = useState(null)
@@ -90,11 +101,16 @@ export default function Checkout() {
   const placeOrder = async (e) => {
     e.preventDefault()
     const customer = Object.fromEntries(new FormData(e.currentTarget))
+    const contact = {
+      name: pick(fields, customer, (f) => /name/i.test(f.name) && f.type === 'TEXT'),
+      email: pick(fields, customer, (f) => f.type === 'EMAIL'),
+      phone: pick(fields, customer, (f) => /phone|mobile/i.test(f.name)),
+    }
     // Only ids and quantities are sent – the server prices the order from the CMS
     const order = { items: items.map((i) => ({ id: i.id, qty: i.qty })), coupon: coupon?.code ?? '', customer }
     const finish = (extra) => {
       if (!buyNow) cart.clear()
-      setDone({ name: customer.name, method, ...extra })
+      setDone({ name: contact.name, method, ...extra })
       window.scrollTo(0, 0)
     }
     const fail = (err) => setStatus(err?.response?.data?.message ?? err?.message ?? 'Could not place the order. Please try again.')
@@ -120,10 +136,10 @@ export default function Checkout() {
         order_id: pay.razorpayOrderId,
         amount: pay.amount,
         currency: pay.currency,
-        name: 'Santhosh Shine Jewellery',
+        name: 'Santhosh Shine',
         description: items.map((i) => i.name).join(', '),
         image: logo,
-        prefill: { name: customer.name, email: customer.email, contact: customer.phone },
+        prefill: { name: contact.name, email: contact.email, contact: contact.phone },
         theme: { color: '#b8862b' },
         // Razorpay passes notes through to its webhook events – lets the webhook find the saved order
         notes: { submissionId: pay.submissionId, buildFreeOrderId: pay.orderId },
@@ -150,12 +166,29 @@ export default function Checkout() {
           <fieldset className="rounded-2xl border border-gold-100 bg-white/90 p-6 shadow-sm">
             <legend className="px-2 font-display text-lg text-gold-700">Shipping Details</legend>
             <div className="grid gap-4 sm:grid-cols-2">
-              {fields.map(({ name, label, span, ...rest }) => (
-                <label key={name} className={span === 2 ? 'sm:col-span-2' : ''}>
-                  <span className="mb-1 block text-xs text-ink/60">{label} *</span>
-                  <input name={name} required className={input} {...rest} />
-                </label>
-              ))}
+              {formLoading &&
+                Array.from({ length: 6 }, (_, n) => (
+                  <div key={n} className={n === 0 || n === 3 ? 'sm:col-span-2' : ''} aria-hidden="true">
+                    <div className="skeleton mb-2 h-3 w-24 rounded" />
+                    <div className="skeleton h-11 rounded-xl" />
+                  </div>
+                ))}
+              {!formLoading && !fields?.length && (
+                <p className={`text-sm sm:col-span-2 ${formError ? 'text-red-600' : 'text-ink/50'}`}>
+                  {formError ? errorMessage(formError) : NO_DATA}
+                </p>
+              )}
+              {!formLoading &&
+                fields?.map((f, n) => (
+                  <label key={f.name} className={n === 0 || f.type === 'TEXTAREA' ? 'sm:col-span-2' : ''}>
+                    <span className="mb-1 block text-xs text-ink/60">{fieldLabel(f)}{f.required && ' *'}</span>
+                    {f.type === 'TEXTAREA' ? (
+                      <textarea rows={3} className={input} {...inputProps(f)} autoComplete="street-address" />
+                    ) : (
+                      <input className={input} {...inputProps(f)} />
+                    )}
+                  </label>
+                ))}
             </div>
           </fieldset>
 
@@ -203,7 +236,7 @@ export default function Checkout() {
             <div className="flex justify-between"><dt>Shipping</dt><dd>{shipping ? formatPrice(shipping) : 'Free'}</dd></div>
             <div className="flex justify-between border-t border-gold-100 pt-3 text-base font-semibold"><dt>Total</dt><dd className="text-gold-700">{formatPrice(total)}</dd></div>
           </dl>
-          <button form="checkout" disabled={status === 'sending'} className="gold-btn mt-6 w-full disabled:opacity-60">
+          <button form="checkout" disabled={status === 'sending' || !fields?.length} className="gold-btn mt-6 w-full disabled:opacity-60">
             {status === 'sending' ? 'Please wait…' : method === 'online' ? `Pay ${formatPrice(total)}` : 'Place Order'}
           </button>
           {status && status !== 'sending' && <p className="mt-2 text-center text-sm text-red-600">{status}</p>}

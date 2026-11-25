@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import ProductCard, { ProductCardSkeleton } from '../components/ProductCard'
 import SectionTitle from '../components/SectionTitle'
-import { api, useApi } from '../services/api'
+import { api, errorMessage, NO_DATA, useApi } from '../services/api'
 
 const sorters = {
   featured: () => 0,
@@ -20,7 +20,7 @@ export default function Shop() {
   const [sort, setSort] = useState('featured')
 
   const { data: categories, loading: catLoading } = useApi(api.getCategories)
-  const { data: products, loading } = useApi(() => api.getProducts({ category, sub, tag, q }), [category, sub, tag, q])
+  const { data: products, loading, error } = useApi(() => api.getProducts({ category, sub, tag, q }), [category, sub, tag, q])
   const sorted = useMemo(() => [...(products ?? [])].sort(sorters[sort]), [products, sort])
 
   const cat = categories?.find((c) => c.slug === category)
@@ -52,12 +52,14 @@ export default function Shop() {
         <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 md:gap-6">
           {Array.from({ length: 8 }, (_, n) => <ProductCardSkeleton key={n} />)}
         </div>
+      ) : error ? (
+        <p className="py-20 text-center text-red-600">{errorMessage(error)}</p>
       ) : sorted.length ? (
         <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 md:gap-6">
           {sorted.map((p) => <ProductCard key={p.id} product={p} />)}
         </div>
       ) : (
-        <p className="py-20 text-center text-ink/60">No data available</p>
+        <p className="py-20 text-center text-ink/60">{NO_DATA}</p>
       )}
     </section>
   )

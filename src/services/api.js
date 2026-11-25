@@ -112,6 +112,9 @@ export const api = {
     http.get('', { params: { resource: 'coupon', code } }).then((res) => (res.data.valid ? { code: res.data.code, amount: res.data.amount } : null)),
 
   // Fields go at the top level of the body (CMS form submit format)
+  // Checkout fields from the BuildFree "paymentform" form: [{ name, label, type, required, placeholder }]
+  getOrderForm: () => http.get('', { params: { form: 'paymentform' } }).then((res) => res.data.fields ?? []),
+
   // order = { items: [{ id, qty }], coupon, customer } – the server works out prices and the total
   submitOrder: (order) => http.post('', order, { params: { form: 'paymentform' } }).then((res) => res.data),
   // Saves the order, then creates a Razorpay order (BuildFree) for that submission
@@ -138,6 +141,14 @@ export function useApi(fetcher, deps = []) {
 
   return { data: state.data, loading: state.key !== key, error: state.error }
 }
+
+// Text for a failed request: the server's own message (e.g. "CMS is not reachable. Please try again.") when it
+// sent one, otherwise a plain connection message. Used to tell a failure apart from an empty result.
+export const errorMessage = (err) =>
+  err?.response?.data?.message ??
+  (err?.request ? 'Could not connect to the server. Please try again.' : err?.message ?? 'Something went wrong. Please try again.')
+
+export const NO_DATA = 'No data found'
 
 export const formatPrice = (n) =>
   new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n)

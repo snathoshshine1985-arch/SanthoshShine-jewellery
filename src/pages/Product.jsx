@@ -5,14 +5,14 @@ import { FiMinus, FiPlus, FiShoppingBag, FiStar, FiTruck } from 'react-icons/fi'
 import ProductCard from '../components/ProductCard'
 import SectionTitle from '../components/SectionTitle'
 import { useCart } from '../context/CartContext'
-import { api, formatPrice, useApi } from '../services/api'
+import { api, errorMessage, formatPrice, NO_DATA, useApi } from '../services/api'
 
 export default function Product() {
   const { slug } = useParams()
-  const { data: product, loading } = useApi(() => api.getProduct(slug), [slug])
+  const { data: product, loading, error } = useApi(() => api.getProduct(slug), [slug])
   const { data: related } = useApi(() => (product ? api.getProducts({ category: product.category }) : Promise.resolve([])), [product])
   const [reviewKey, setReviewKey] = useState(0)
-  const { data: reviews, loading: reviewsLoading } = useApi(() => api.getReviews(slug), [slug, reviewKey])
+  const { data: reviews, loading: reviewsLoading, error: reviewsError } = useApi(() => api.getReviews(slug), [slug, reviewKey])
   const { add } = useCart()
   const navigate = useNavigate()
   const [active, setActive] = useState(0)
@@ -51,7 +51,8 @@ export default function Product() {
   if (!product)
     return (
       <div className="py-24 text-center">
-        <p className="text-ink/60">Product not found.</p>
+        {/* request failed -> its error message; request worked but no such product -> not found */}
+        <p className={error ? 'text-red-600' : 'text-ink/60'}>{error ? errorMessage(error) : 'Product not found.'}</p>
         <Link to="/shop" className="gold-btn mt-6">Back to shop</Link>
       </div>
     )
@@ -90,7 +91,7 @@ export default function Product() {
 
           {/* Details */}
           <div className="max-w-md">
-            <p className="text-[11px] tracking-[0.3em] text-gold-600 uppercase">Santhosh Shine Jewellery</p>
+            <p className="text-[11px] tracking-[0.3em] text-gold-600 uppercase">Santhosh Shine</p>
             <h1 className="mt-3 text-3xl leading-tight font-medium text-ink md:text-[2.6rem]">{name}</h1>
             {rating && <div className="mt-2 flex items-center gap-1 text-sm text-gold-500"><FiStar className="fill-gold-400" /> {rating.toFixed(1)}</div>}
 
@@ -156,6 +157,8 @@ export default function Product() {
                   <div className="skeleton h-3 w-1/4 rounded" />
                 </div>
               ))
+            ) : reviewsError ? (
+              <p className="py-10 text-center text-sm text-red-600">{errorMessage(reviewsError)}</p>
             ) : reviews?.length ? (
               reviews.map((r) => (
                 <figure key={r.id} className="rounded-2xl border border-gold-100 bg-white/90 p-5 shadow-sm">
@@ -167,7 +170,7 @@ export default function Product() {
                 </figure>
               ))
             ) : (
-              <p className="py-10 text-center text-sm text-ink/50">No reviews yet</p>
+              <p className="py-10 text-center text-sm text-ink/50">{NO_DATA}</p>
             )}
           </div>
           <ReviewForm product={product} onDone={() => setReviewKey((k) => k + 1)} />

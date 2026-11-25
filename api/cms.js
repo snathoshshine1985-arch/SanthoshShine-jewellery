@@ -1,4 +1,5 @@
-// Vercel serverless function – the only place that talks to the CMS.
+// Vercel serverless function – the only place that talks to the CMS, always through the official
+// BuildFree SDK (npm "buildfree"): getRecords, getForm, submitForm and the SDK's payments client for orders.
 // The API key, the coupon list and all pricing stay on the server; the browser only ever
 // sends product ids + quantities and gets back the result.
 //
@@ -6,11 +7,30 @@
 //   GET  /api/cms?resource=review             reviews
 //   GET  /api/cms?resource=coupon&code=XYZ    -> { valid, code, amount } (never the list)
 //   POST /api/cms?action=pay                  { items, coupon, customer } -> saves the order, then creates the
-//                                             Razorpay order (BuildFree /api/v1/order) for that submission
+//                                             Razorpay order for that submission { submissionId, amount, items }
+//   GET  /api/cms?form=paymentform            checkout form fields (BuildFree SDK getForm), minus auto-filled ones
 //   POST /api/cms?form=paymentform            { items, coupon, customer } -> saves the order (Cash on Delivery)
 //   POST /api/cms?form=review                 review submission
 
+import { BuildFree } from 'buildfree'
+
 const READABLE = ['ecommerce', 'review'] // collections the browser may read
+
+// Checkout form in BuildFree – its fields drive the checkout page
+const PROJECT = 'webzspot'
+const ORDER_FORM = 'paymentform'
+// Filled in here from the cart – never typed by the customer
+const AUTO_FIELDS = ['productId', 'ProductName', 'finalpricenumber']
+
+// Your API key is valid on BuildFree's "development" environment (set BUILDFREE_ENV=production to switch)
+let sdk
+const buildfree = () =>
+  (sdk ??= new BuildFree({ apiKey: process.env.CMS_API_KEY, environment: process.env.BUILDFREE_ENV || 'development' }))
+
+const getOrderForm = async () => {
+  const form = await buildfree().getForm({ projectSlug: PROJECT, formSlug: ORDER_FORM })
+  return [...(form?.fields ?? [])].sort((a, b) => a.displayOrder - b.displayOrder)
+}
 
 class HttpError extends Error {
   constructor(status, message) {
@@ -19,23 +39,25 @@ class HttpError extends Error {
   }
 }
 
-const call = async (url, init = {}) => {
-  const res = await fetch(url, {
-    ...init,
-    headers: { 'x-api-key': process.env.CMS_API_KEY, 'Content-Type': 'application/json' },
-  })
-  return { status: res.status, body: await res.json().catch(() => ({})) }
+// Payment order in BuildFree's { submissionId, amount, items: [{ recordId, quantity }] } format.
+// SDK 1.0.10's createOrder() only sends { recordId, submissionId, amount }, so this posts through the SDK's own
+// payments client (same base URL, API key and headers). Switch back to createOrder() once the SDK supports items.
+const createOrder = async (order) => {
+  try {
+    return (await buildfree().payments.client.post('/public/orders', order)).data
+  } catch (err) {
+    buildfree().payments.handleError(err) // rethrows with the API's status + message
+  }
 }
-const cms = (path, init) => call(`${process.env.CMS_API_URL}${path}`, init)
-// BuildFree Payments API lives on the same backend: <origin>/api/v1/order
-const createPaymentOrder = (payload) =>
-  call(`${new URL(process.env.CMS_API_URL).origin}/api/v1/order`, { method: 'POST', body: JSON.stringify(payload) })
+
+// All records of a collection: { success, count, data: [...] }
+const records = (collectionSlug) => buildfree().getRecords({ projectSlug: PROJECT, collectionSlug })
 
 const findCoupon = async (code) => {
   const wanted = String(code ?? '').trim().toLowerCase()
   if (!wanted) return null
-  const { body } = await cms('/couponcode')
-  return (body.data ?? []).find((r) => String(r.data?.couponcode ?? '').toLowerCase() === wanted) ?? null
+  const body = await records('couponcode')
+  return (body?.data ?? []).find((r) => String(r.data?.couponcode ?? '').toLowerCase() === wanted) ?? null
 }
 
 // Same rule as the site: free shipping from ₹999 (keep in sync with shippingFor in src/services/api.js)
@@ -44,10 +66,10 @@ const shippingFor = (subtotal) => (subtotal >= 999 || subtotal === 0 ? 0 : 79)
 // Rebuild the order from CMS data – prices, discount and total never come from the browser
 const priceOrder = async ({ items, coupon }) => {
   if (!Array.isArray(items) || !items.length) throw new HttpError(400, 'Your cart is empty')
-  const [{ body: products }, hit] = await Promise.all([cms('/ecommerce'), findCoupon(coupon)])
+  const [products, hit] = await Promise.all([records('ecommerce'), findCoupon(coupon)])
 
   const lines = items.map(({ id, qty }) => {
-    const record = (products.data ?? []).find((p) => p.recordId === id)
+    const record = (products?.data ?? []).find((p) => p.recordId === id)
     if (!record) throw new HttpError(400, 'A product in your cart is no longer available')
     const price = Number(record.data.price) || 0
     const discount = Number(record.data.discountprice) || 0
@@ -64,26 +86,29 @@ const priceOrder = async ({ items, coupon }) => {
   return { lines, total: subtotal - less + shippingFor(subtotal - less) }
 }
 
-// Save the order in the "paymentform" form – product id/name and final price are filled in here
+// Save the order in the "paymentform" form. Every field of the BuildFree form is sent: product id/name and
+// final price are filled in here, the rest comes from what the customer typed (numbers kept as numbers).
 const saveOrder = async (order) => {
   const { customer = {} } = order
-  const { lines, total } = await priceOrder(order)
-  const { status, body } = await cms('/forms/paymentform/submit', {
-    method: 'POST',
-    body: JSON.stringify({
-      Name: customer.name,
-      email: customer.email,
-      phone: Number(String(customer.phone ?? '').replace(/\D/g, '')),
-      productId: lines.map((l) => l.id).join(', '),
-      ProductName: lines.map((l) => (l.qty > 1 ? `${l.name} × ${l.qty}` : l.name)).join(', '),
-      address: customer.address,
-      city: customer.city,
-      state: customer.state,
-      pincode: Number(customer.pincode),
-      finalpricenumber: total,
+  const [{ lines, total }, fields] = await Promise.all([priceOrder(order), getOrderForm()])
+  const auto = {
+    productId: lines.map((l) => l.id).join(', '),
+    ProductName: lines.map((l) => (l.qty > 1 ? `${l.name} × ${l.qty}` : l.name)).join(', '),
+    finalpricenumber: total,
+  }
+  const data = Object.fromEntries(
+    fields.map((f) => {
+      if (f.name in auto) return [f.name, auto[f.name]]
+      const value = String(customer[f.name] ?? '').trim()
+      return [f.name, f.type === 'NUMBER' ? Number(value.replace(/\D/g, '')) : value]
     }),
-  })
-  return { status, body, total, lines }
+  )
+  try {
+    const body = await buildfree().submitForm({ projectSlug: PROJECT, formSlug: ORDER_FORM, data })
+    return { status: 200, body, total, lines }
+  } catch (err) {
+    return { status: err.status ?? 502, body: err.response ?? { success: false, message: err.message }, total, lines }
+  }
 }
 
 // The CMS answers a form submit with { success, message, submissionId }
@@ -99,13 +124,13 @@ export default async function handler(req, res) {
     }
 
     if (req.method === 'GET' && READABLE.includes(resource)) {
-      const { status, body } = await cms(`/${resource}`)
-      return res.status(status).json(body)
+      return res.status(200).json(await records(resource))
     }
 
-    // Online payment: save the order form first, then create the BuildFree/Razorpay order (POST /api/v1/order):
-    //   recordId     = the product's record id (first product for a multi-item cart)
+    // Online payment: save the order form first, then create the Razorpay order:
     //   submissionId = the saved paymentform submission, so the webhook can update it
+    //   amount       = server-calculated total in paise
+    //   items        = every product in the order: [{ recordId, quantity }]
     //   amount       = server-calculated total in paise
     if (req.method === 'POST' && action === 'pay') {
       const saved = await saveOrder(req.body ?? {})
@@ -114,10 +139,20 @@ export default async function handler(req, res) {
       const submissionId = submissionIdOf(saved.body)
       if (!submissionId) return res.status(502).json({ success: false, message: 'Order saved, but the CMS did not return its record id' })
 
-      const { status, body } = await createPaymentOrder({ recordId: saved.lines[0].id, submissionId, amount: saved.total * 100, currency: 'INR' })
-      if (!body.success) return res.status(status >= 400 ? status : 502).json({ success: false, message: body.message ?? 'Could not start the payment' })
+      const body = await createOrder({
+        submissionId,
+        amount: saved.total * 100,
+        items: saved.lines.map((l) => ({ recordId: l.id, quantity: l.qty })),
+      })
+      if (!body?.success) return res.status(502).json({ success: false, message: body?.message ?? 'Could not start the payment' })
       const { orderId, razorpayOrderId, amount, currency, keyId } = body.data
       return res.status(200).json({ success: true, submissionId, orderId, total: saved.total, razorpayOrderId, amount, currency, keyId })
+    }
+
+    // Checkout form fields from BuildFree (auto-filled ones are left out)
+    if (req.method === 'GET' && form === ORDER_FORM) {
+      const fields = await getOrderForm()
+      return res.status(200).json({ success: true, fields: fields.filter((f) => !AUTO_FIELDS.includes(f.name)) })
     }
 
     // Cash on Delivery: just save the order
@@ -127,13 +162,14 @@ export default async function handler(req, res) {
     }
 
     if (req.method === 'POST' && form === 'review') {
-      const { status, body } = await cms('/forms/review/submit', { method: 'POST', body: JSON.stringify(req.body ?? {}) })
-      return res.status(status).json(body)
+      return res.status(200).json(await buildfree().submitForm({ projectSlug: PROJECT, formSlug: 'review', data: req.body ?? {} }))
     }
 
     return res.status(404).json({ success: false, message: 'Not found' })
   } catch (err) {
     if (err instanceof HttpError) return res.status(err.status).json({ success: false, message: err.message })
+    // errors thrown by the BuildFree SDK carry the API's status and message
+    if (err.status) return res.status(err.status).json({ success: false, message: err.message })
     return res.status(502).json({ success: false, message: 'CMS is not reachable. Please try again.' })
   }
 }

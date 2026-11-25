@@ -7,7 +7,7 @@ import cmsHandler from './api/cms.js'
 const devApi = (env) => ({
   name: 'dev-api',
   configureServer(server) {
-    process.env.CMS_API_URL = env.CMS_API_URL
+    process.env.BUILDFREE_ENV = env.BUILDFREE_ENV || "development"
     process.env.CMS_API_KEY = env.CMS_API_KEY
     server.middlewares.use('/api/cms', async (req, res) => {
       let raw = ''

@@ -9,14 +9,16 @@ import Cart from './pages/Cart'
 import Checkout from './pages/Checkout'
 import Policies from './pages/Policies'
 import LandingPage from './pages/LandingPage'
+import PortfolioPolicies from './pages/PortfolioPolicies'
 import { CartProvider } from './context/CartContext'
 import marble from './assets/marble.png'
 import { div } from 'framer-motion/client'
 
-// The landing page has its own header and footer, so the shop ones are hidden there
+// The portfolio pages have their own header and footer, so the shop ones are hidden there
+const OWN_LAYOUT = ['/landingpage', '/portfolio-policies']
 function ShopOnly({ children }) {
   const { pathname } = useLocation()
-  return pathname === '/landingpage' ? null : children
+  return OWN_LAYOUT.includes(pathname) ? null : children
 }
 
 function ScrollToTop() {
@@ -50,6 +52,7 @@ export default function App() {
             <Route path="/checkout" element={<Checkout />} />
             <Route path="/policies" element={<Policies />} />
             <Route path="/landingpage" element={<LandingPage />} />
+            <Route path="/portfolio-policies" element={<PortfolioPolicies />} />
             {/* <Route path="*" element={<Home />} /> */}
             <Route path="*" element={<LandingPage  />} />
           </Routes>

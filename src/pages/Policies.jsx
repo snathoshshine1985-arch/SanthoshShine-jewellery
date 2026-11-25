@@ -65,7 +65,8 @@ const policies = [
   },
 ]
 
-export default function Policies() {
+// Tabbed policy view – used by the shop policies (/policies) and the portfolio policies (/portfolio-policies)
+export function PolicyTabs({ policies, basePath }) {
   const [params, setParams] = useSearchParams()
   const active = policies.find((p) => p.id === params.get('tab')) ?? policies[0]
 
@@ -110,9 +111,13 @@ export default function Policies() {
           ))}
         </div>
         <p className="mt-10 border-t border-gold-100 pt-5 text-sm text-ink/60">
-          Questions? <Link to="/policies?tab=contact" className="text-gold-700 underline underline-offset-2">Contact us</Link>.
+          Questions? <Link to={`${basePath}?tab=contact`} className="text-gold-700 underline underline-offset-2">Contact us</Link>.
         </p>
       </article>
     </section>
   )
+}
+
+export default function Policies() {
+  return <PolicyTabs policies={policies} basePath="/policies" />
 }

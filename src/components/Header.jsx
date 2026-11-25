@@ -52,10 +52,9 @@ export default function Header() {
           </button>
 
           <Link to="/" className="flex items-center gap-3">
-            <img src={logo} alt="Santhosh Shine Jewellery" className="h-12 w-12 rounded-full ring-1 ring-gold-300 md:h-14 md:w-14" />
+            <img src={logo} alt="Santhosh Shine" className="h-12 w-12 rounded-full ring-1 ring-gold-300 md:h-14 md:w-14" />
             <div className="hidden leading-tight whitespace-nowrap sm:block">
               <p className="gold-text font-display text-lg font-bold tracking-wider">SANTHOSH SHINE</p>
-              <p className="font-display text-[10px] tracking-[0.4em] text-gold-600">JEWELLERY</p>
             </div>
           </Link>
 

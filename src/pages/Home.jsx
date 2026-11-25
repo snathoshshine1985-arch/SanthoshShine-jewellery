@@ -9,9 +9,15 @@ import necklace1 from '../assets/hero/necklace-1.webp'
 import necklace2 from '../assets/hero/necklace-2.webp'
 import necklace3 from '../assets/hero/necklace-3.webp'
 import necklace4 from '../assets/hero/necklace-4.webp'
-import { api, useApi } from '../services/api'
+import { api, errorMessage, NO_DATA, useApi } from '../services/api'
 
-const Empty = () => <p className="py-10 text-center text-sm text-ink/50">No data available</p>
+// Request failed -> its error message (e.g. "CMS is not reachable…"); request worked but empty -> "No data found"
+const Empty = ({ error }) =>
+  error ? (
+    <p className="py-10 text-center text-sm text-red-600">{errorMessage(error)}</p>
+  ) : (
+    <p className="py-10 text-center text-sm text-ink/50">{NO_DATA}</p>
+  )
 
 const heroImages = [
   { src: necklace1, alt: 'Kemp stone dancer necklace on a bust' },
@@ -42,7 +48,7 @@ function Hero() {
       <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-4 py-14 md:grid-cols-[1.1fr_1fr] md:py-20">
         <div className="animate-[fadeUp_.7s_ease] text-center md:text-left">
           <p className="inline-flex items-center gap-3 text-xs tracking-[0.35em] text-gold-600 uppercase">
-            <span className="h-px w-8 bg-gold-400" /> Santhosh Shine Jewellery
+            <span className="h-px w-8 bg-gold-400" /> Santhosh Shine
           </p>
           <h1 className="mt-5 text-4xl leading-[1.15] font-bold md:text-6xl">
             <span className="gold-text">Where Tradition</span>
@@ -122,11 +128,11 @@ function Hero() {
 }
 
 function Collections() {
-  const { data: categories, loading } = useApi(api.getCategories)
+  const { data: categories, loading, error } = useApi(api.getCategories)
   return (
     <section className="mx-auto max-w-7xl px-4 py-16">
       <SectionTitle eyebrow="Discover" title="Our Collections" />
-      {!loading && !categories?.length && <Empty />}
+      {!loading && !categories?.length && <Empty error={error} />}
       <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-6">
         {loading &&
           Array.from({ length: 6 }, (_, n) => (
@@ -156,7 +162,7 @@ const tabs = [
 
 function ProductTabs() {
   const [tag, setTag] = useState(tabs[0].tag)
-  const { data: all, loading } = useApi(() => api.getProducts())
+  const { data: all, loading, error } = useApi(() => api.getProducts())
   // Only show tabs that have products in the CMS
   const visibleTabs = tabs.filter((t) => t.tag === 'new' || all?.some((p) => p.tags.includes(t.tag)))
   const products = all?.filter((p) => tag === 'new' || p.tags.includes(tag))
@@ -180,7 +186,7 @@ function ProductTabs() {
           ? Array.from({ length: 8 }, (_, n) => <ProductCardSkeleton key={n} />)
           : products?.slice(0, 8).map((p) => <ProductCard key={p.id} product={p} />)}
       </div>
-      {!loading && !products?.length && <Empty />}
+      {!loading && !products?.length && <Empty error={error} />}
       <div className="mt-10 text-center">
         <Link to={`/shop?tag=${tag}`} className="gold-btn">View All <FiArrowRight /></Link>
       </div>
@@ -212,11 +218,11 @@ function Features() {
 }
 
 function Reviews() {
-  const { data: reviews, loading } = useApi(() => api.getReviews())
+  const { data: reviews, loading, error } = useApi(() => api.getReviews())
   return (
     <section className="mx-auto max-w-7xl px-4 py-16">
       <SectionTitle eyebrow="Testimonials" title="Loved by Our Customers" />
-      {!loading && !reviews?.length && <Empty />}
+      {!loading && !reviews?.length && <Empty error={error} />}
       <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
         {loading &&
           Array.from({ length: 4 }, (_, n) => (

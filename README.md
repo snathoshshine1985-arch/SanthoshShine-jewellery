@@ -21,9 +21,9 @@ src/
 All data comes from BuildFree through the official SDK ([`buildfree`](https://www.npmjs.com/package/buildfree)),
 used only in the server function [`api/cms.js`](api/cms.js). The site makes no direct BuildFree API requests.
 
-| Site needs | SDK call (project `webzspot`) |
+| Site needs | SDK call (project `ecommerce`) |
 |---|---|
-| Products | `getRecords({ collectionSlug: 'ecommerce' })` |
+| Products | `getRecords({ collectionSlug: 'products' })` |
 | Reviews | `getRecords({ collectionSlug: 'review' })` |
 | Coupons (checked on the server) | `getRecords({ collectionSlug: 'couponcode' })` |
 | Checkout fields | `getForm({ formSlug: 'paymentform' })` |
@@ -48,7 +48,7 @@ The browser never talks to the CMS directly. Every call goes through the serverl
 ### Checkout form (BuildFree SDK)
 The checkout's shipping fields come from the BuildFree form via the official SDK, on the server (`api/cms.js`):
 ```js
-buildfree.getForm({ projectSlug: 'webzspot', formSlug: 'paymentform' })
+buildfree.getForm({ projectSlug: 'ecommerce', formSlug: 'paymentform' })
 ```
 Fields added or changed in the BuildFree form appear on the checkout automatically. `productId`, `ProductName` and
 `finalpricenumber` are hidden from the customer and filled in by the server. Orders are sent with

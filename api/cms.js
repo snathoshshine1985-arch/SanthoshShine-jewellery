@@ -3,21 +3,24 @@
 // The API key, the coupon list and all pricing stay on the server; the browser only ever
 // sends product ids + quantities and gets back the result.
 //
-//   GET  /api/cms?resource=ecommerce          products
+//   GET  /api/cms?resource=products           products
 //   GET  /api/cms?resource=review             reviews
 //   GET  /api/cms?resource=coupon&code=XYZ    -> { valid, code, amount } (never the list)
 //   POST /api/cms?action=pay                  { items, coupon, customer } -> saves the order, then creates the
 //                                             Razorpay order for that submission { submissionId, amount, items }
 //   GET  /api/cms?form=paymentform            checkout form fields (BuildFree SDK getForm), minus auto-filled ones
 //   POST /api/cms?form=paymentform            { items, coupon, customer } -> saves the order (Cash on Delivery)
-//   POST /api/cms?form=review                 review submission
+//   GET  /api/cms?form=reviewform             review form fields (SDK getForm), minus productId / productName
+//   POST /api/cms?form=reviewform             { productId, values } -> review submission (product filled in here)
 
 import { BuildFree } from 'buildfree'
 
-const READABLE = ['ecommerce', 'review'] // collections the browser may read
+// BuildFree project + collection names
+const PRODUCTS = 'products'
+const READABLE = [PRODUCTS, 'review'] // collections the browser may read
 
 // Checkout form in BuildFree – its fields drive the checkout page
-const PROJECT = 'webzspot'
+const PROJECT = 'ecommerce'
 const ORDER_FORM = 'paymentform'
 // Filled in here from the cart – never typed by the customer
 const AUTO_FIELDS = ['productId', 'ProductName', 'finalpricenumber']
@@ -27,10 +30,17 @@ let sdk
 const buildfree = () =>
   (sdk ??= new BuildFree({ apiKey: process.env.CMS_API_KEY, environment: process.env.BUILDFREE_ENV || 'development' }))
 
-const getOrderForm = async () => {
-  const form = await buildfree().getForm({ projectSlug: PROJECT, formSlug: ORDER_FORM })
+// A BuildFree form's fields, in display order
+const getFormFields = async (formSlug) => {
+  const form = await buildfree().getForm({ projectSlug: PROJECT, formSlug })
   return [...(form?.fields ?? [])].sort((a, b) => a.displayOrder - b.displayOrder)
 }
+const getOrderForm = () => getFormFields(ORDER_FORM)
+
+// Review form – productId / productName are filled from the product being reviewed, never typed
+const REVIEW_FORM = 'reviewform'
+const REVIEW_AUTO = ['productid', 'productname']
+const isReviewAuto = (f) => REVIEW_AUTO.includes(f.name.toLowerCase())
 
 class HttpError extends Error {
   constructor(status, message) {
@@ -66,7 +76,7 @@ const shippingFor = (subtotal) => (subtotal >= 999 || subtotal === 0 ? 0 : 79)
 // Rebuild the order from CMS data – prices, discount and total never come from the browser
 const priceOrder = async ({ items, coupon }) => {
   if (!Array.isArray(items) || !items.length) throw new HttpError(400, 'Your cart is empty')
-  const [products, hit] = await Promise.all([records('ecommerce'), findCoupon(coupon)])
+  const [products, hit] = await Promise.all([records(PRODUCTS), findCoupon(coupon)])
 
   const lines = items.map(({ id, qty }) => {
     const record = (products?.data ?? []).find((p) => p.recordId === id)
@@ -161,8 +171,31 @@ export default async function handler(req, res) {
       return res.status(status).json({ ...body, total })
     }
 
-    if (req.method === 'POST' && form === 'review') {
-      return res.status(200).json(await buildfree().submitForm({ projectSlug: PROJECT, formSlug: 'review', data: req.body ?? {} }))
+    // Review form fields from BuildFree (productId / productName are left out – filled in on submit)
+    if (req.method === 'GET' && form === REVIEW_FORM) {
+      const fields = await getFormFields(REVIEW_FORM)
+      return res.status(200).json({ success: true, fields: fields.filter((f) => !isReviewAuto(f)) })
+    }
+
+    // Save a review: productId = the product's record id, productName looked up from the CMS
+    if (req.method === 'POST' && form === REVIEW_FORM) {
+      const { productId, values = {} } = req.body ?? {}
+      const [fields, products] = await Promise.all([getFormFields(REVIEW_FORM), records(PRODUCTS)])
+      const product = (products?.data ?? []).find((p) => p.recordId === productId)
+      if (!product) throw new HttpError(400, 'This product is no longer available')
+      const auto = { productid: productId, productname: product.data.productname }
+      const data = Object.fromEntries(
+        fields.map((f) => {
+          if (isReviewAuto(f)) return [f.name, auto[f.name.toLowerCase()]]
+          const value = String(values[f.name] ?? '').trim()
+          return [f.name, f.type === 'NUMBER' ? Number(value.replace(/\D/g, '')) : value]
+        }),
+      )
+      // star rating: always saved in "StarRating" as a whole number 1–5 (3 stars -> 3)
+      const stars = Math.round(Number(values.StarRating))
+      if (!(stars >= 1 && stars <= 5)) throw new HttpError(400, 'Please select a star rating.')
+      data.StarRating = stars
+      return res.status(200).json(await buildfree().submitForm({ projectSlug: PROJECT, formSlug: REVIEW_FORM, data }))
     }
 
     return res.status(404).json({ success: false, message: 'Not found' })

@@ -13,6 +13,7 @@ export default function Footer() {
             <img src={logo} alt="" className="h-20 w-20 rounded-full ring-2 ring-gold-400" />
             <div className="leading-tight">
               <p className="font-display text-xl font-semibold tracking-wider text-gold-300">SANTHOSH SHINE</p>
+              <p className="font-display text-xs tracking-[0.4em] text-gold-400/80">JEWELLERY</p>
             </div>
           </Link>
           <p className="mt-4 text-sm leading-relaxed">
@@ -55,7 +56,7 @@ export default function Footer() {
         </div>
       </div>
       <p className="border-t border-white/10 py-5 text-center text-xs">
-        © {new Date().getFullYear()} Santhosh Shine. All rights reserved.
+        © {new Date().getFullYear()} Santhosh Shine Jewellery. All rights reserved.
       </p>
     </footer>
   )

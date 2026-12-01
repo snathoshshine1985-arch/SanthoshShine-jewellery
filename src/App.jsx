@@ -11,6 +11,7 @@ import Policies from './pages/Policies'
 import LandingPage from './pages/LandingPage'
 import PortfolioPolicies from './pages/PortfolioPolicies'
 import { CartProvider } from './context/CartContext'
+import CartToast from './components/CartToast'
 import marble from './assets/marble.png'
 import { div } from 'framer-motion/client'
 
@@ -36,15 +37,16 @@ export default function App() {
     <CartProvider>
       <BrowserRouter>
         <ScrollToTop />
+        <CartToast />
         {/* Site-wide marble background, softened so content stays readable */}
         <div className="fixed inset-0 -z-10 bg-cover bg-center" style={{ backgroundImage: `url(${marble})` }}>
           <div className="absolute inset-0 bg-ivory/85" />
         </div>
-        {/* <ShopOnly><Header /></ShopOnly> */}
+        <ShopOnly><Header /></ShopOnly>
         <main className="min-h-[60vh]">
           <Routes>
-            {/* <Route path="/" element={<Home />} /> */}
-            <Route path="/" element={<LandingPage  />} />
+            <Route path="/" element={<Home />} />
+            {/* <Route path="/" element={<LandingPage  />} /> */}
             <Route path="/shop" element={<Shop />} />
             <Route path="/shop/:category" element={<Shop />} />
             <Route path="/product/:slug" element={<Product />} />
@@ -53,11 +55,11 @@ export default function App() {
             <Route path="/policies" element={<Policies />} />
             <Route path="/landingpage" element={<LandingPage />} />
             <Route path="/portfolio-policies" element={<PortfolioPolicies />} />
-            {/* <Route path="*" element={<Home />} /> */}
-            <Route path="*" element={<LandingPage  />} />
+            <Route path="*" element={<Home />} />
+            {/* <Route path="*" element={<LandingPage  />} /> */}
           </Routes>
         </main>
-        {/* <ShopOnly><Footer /></ShopOnly> */}
+        <ShopOnly><Footer /></ShopOnly>
       </BrowserRouter>
     </CartProvider>
   )

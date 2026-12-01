@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { FaStar } from 'react-icons/fa'
-import { FiMinus, FiPlus, FiShoppingBag, FiStar, FiTruck } from 'react-icons/fi'
+import { FaRegStar, FaStar } from 'react-icons/fa'
+import { FiCheckCircle, FiEdit3, FiMinus, FiPlus, FiSend, FiShoppingBag, FiStar, FiTruck } from 'react-icons/fi'
 import ProductCard from '../components/ProductCard'
 import SectionTitle from '../components/SectionTitle'
 import { useCart } from '../context/CartContext'
@@ -91,7 +91,7 @@ export default function Product() {
 
           {/* Details */}
           <div className="max-w-md">
-            <p className="text-[11px] tracking-[0.3em] text-gold-600 uppercase">Santhosh Shine</p>
+            <p className="text-[11px] tracking-[0.3em] text-gold-600 uppercase">Santhosh Shine Jewellery</p>
             <h1 className="mt-3 text-3xl leading-tight font-medium text-ink md:text-[2.6rem]">{name}</h1>
             {rating && <div className="mt-2 flex items-center gap-1 text-sm text-gold-500"><FiStar className="fill-gold-400" /> {rating.toFixed(1)}</div>}
 
@@ -145,35 +145,40 @@ export default function Product() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-7xl px-4 py-12">
+      <section className="mx-auto max-w-7xl px-4 py-14">
         <SectionTitle eyebrow="Reviews" title="Customer Reviews" />
-        <div className="grid gap-8 lg:grid-cols-3">
-          <div className="space-y-4 lg:col-span-2">
+        {/* items-start lets the form stick while the (taller) review list scrolls past it */}
+        <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+          {/* left: review cards */}
+          <div className="space-y-4">
             {reviewsLoading ? (
-              [0, 1].map((n) => (
-                <div key={n} className="space-y-3 rounded-2xl border border-gold-100 bg-white/90 p-5 shadow-sm" aria-hidden="true">
-                  <div className="skeleton h-4 w-24 rounded" />
-                  <div className="skeleton h-3 w-5/6 rounded" />
-                  <div className="skeleton h-3 w-1/4 rounded" />
+              [0, 1, 2].map((n) => (
+                <div key={n} className="flex gap-4 rounded-2xl border border-gold-100 bg-white/90 p-6 shadow-sm" aria-hidden="true">
+                  <div className="skeleton h-12 w-12 shrink-0 rounded-full" />
+                  <div className="flex-1 space-y-3">
+                    <div className="skeleton h-4 w-32 rounded" />
+                    <div className="skeleton h-3 w-24 rounded" />
+                    <div className="skeleton h-3 w-5/6 rounded" />
+                  </div>
                 </div>
               ))
             ) : reviewsError ? (
-              <p className="py-10 text-center text-sm text-red-600">{errorMessage(reviewsError)}</p>
+              <p className="rounded-2xl border border-red-100 bg-white/90 py-12 text-center text-sm text-red-600">{errorMessage(reviewsError)}</p>
             ) : reviews?.length ? (
-              reviews.map((r) => (
-                <figure key={r.id} className="rounded-2xl border border-gold-100 bg-white/90 p-5 shadow-sm">
-                  <div className="flex gap-1 text-gold-400">
-                    {Array.from({ length: 5 }, (_, n) => <FaStar key={n} className={n < r.rating ? '' : 'opacity-25'} />)}
-                  </div>
-                  <blockquote className="mt-2 text-sm text-ink/70">“{r.text}”</blockquote>
-                  <figcaption className="mt-3 text-sm font-medium text-gold-600">— {r.name}</figcaption>
-                </figure>
-              ))
+              reviews.map((r) => <ReviewItem key={r.id} r={r} />)
             ) : (
-              <p className="py-10 text-center text-sm text-ink/50">{NO_DATA}</p>
+              <div className="rounded-2xl border border-dashed border-gold-300 bg-white/70 px-6 py-14 text-center">
+                <FaRegStar className="mx-auto text-3xl text-gold-300" />
+                <p className="mt-3 font-display text-lg text-ink/80">{NO_DATA}</p>
+                <p className="mt-1 text-sm text-ink/50">Be the first to share your experience with this piece.</p>
+              </div>
             )}
           </div>
-          <ReviewForm product={product} onDone={() => setReviewKey((k) => k + 1)} />
+
+          {/* right: write a review – sticky on desktop while there are more reviews to scroll */}
+          <div className="lg:sticky lg:top-28">
+            <ReviewForm product={product} onDone={() => setReviewKey((k) => k + 1)} />
+          </div>
         </div>
       </section>
 
@@ -189,26 +194,73 @@ export default function Product() {
   )
 }
 
+const RATING_WORDS = ['', 'Poor', 'Fair', 'Good', 'Very good', 'Excellent']
+
+const Stars = ({ value, className = '' }) => (
+  <span className={`inline-flex gap-0.5 text-gold-400 ${className}`} aria-label={`${value} out of 5 stars`}>
+    {Array.from({ length: 5 }, (_, n) => <FaStar key={n} className={n < Math.round(value) ? '' : 'text-gold-200'} />)}
+  </span>
+)
+
+// One customer review: initial avatar, name, stars, date and comment
+function ReviewItem({ r }) {
+  const date = r.createdAt ? new Date(r.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : ''
+  return (
+    <figure className="relative rounded-2xl border border-gold-100 bg-white/95 p-6 shadow-sm transition hover:shadow-md">
+      <span className="absolute top-3 right-5 font-display text-5xl leading-none text-gold-100" aria-hidden="true">“</span>
+      <figcaption className="flex items-center gap-4">
+        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-gradient-to-br from-gold-400 to-gold-700 font-display text-lg text-white uppercase shadow">
+          {(r.name || '?').trim().charAt(0)}
+        </span>
+        <span className="min-w-0">
+          <span className="block truncate font-medium text-ink">{r.name || 'Customer'}</span>
+          <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-ink/50">
+            {r.rating > 0 && <Stars value={r.rating} className="text-sm" />}
+            {date && <span>{date}</span>}
+          </span>
+        </span>
+      </figcaption>
+      <blockquote className="mt-4 leading-relaxed text-ink/75">{r.text}</blockquote>
+    </figure>
+  )
+}
+
+// "Write a Review" – the fields come from the BuildFree "reviewform" form.
+// productId / productName are filled by the server from the product being viewed.
+// The star rating is always shown; the picked number (1–5) is saved in the form's "StarRating" field.
+const RATING_FIELD = 'StarRating'
+const prettyLabel = (f) => (f.label || f.name).replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, (c) => c.toUpperCase())
+
 function ReviewForm({ product, onDone }) {
-  const [rating, setRating] = useState(5)
+  const { data: fields, loading, error } = useApi(api.getReviewForm)
+  const [rating, setRating] = useState(0) // stars picked: 1–5 (0 = none yet)
+  const [hover, setHover] = useState(0)
   const [status, setStatus] = useState(null)
-  const input = 'w-full rounded-xl border border-gold-200 bg-white px-4 py-2.5 text-sm outline-none focus:border-gold-400 focus:ring-2 focus:ring-gold-200'
+  const input = 'w-full rounded-xl border border-gold-200 bg-ivory/60 px-4 py-3 text-sm outline-none transition placeholder:text-ink/35 focus:border-gold-400 focus:bg-white focus:ring-2 focus:ring-gold-200'
+
+  const textFields = fields?.filter((f) => f.name !== RATING_FIELD) ?? []
+  // large box for the comment; "ReviewerName" etc. stay single-line
+  const isLong = (f) => f.type === 'TEXTAREA' || /comment|message|feedback/i.test(f.name) || /^reviews?$/i.test(f.name)
+  const fieldProps = (f) => ({
+    name: f.name,
+    required: f.required,
+    placeholder: f.placeholder || prettyLabel(f),
+    ...(f.type === 'EMAIL' || /email/i.test(f.name) ? { type: 'email', autoComplete: 'email' } : {}),
+    ...(f.type === 'NUMBER' ? { inputMode: 'numeric' } : {}),
+    ...(/name/i.test(f.name) ? { autoComplete: 'name' } : {}),
+  })
 
   const submit = async (e) => {
     e.preventDefault()
     const form = e.currentTarget
-    const f = Object.fromEntries(new FormData(form))
+    const values = Object.fromEntries(new FormData(form))
+    if (!rating) return setStatus('Please select a star rating.')
+    values[RATING_FIELD] = rating // stored as a number: 3 stars -> 3
     setStatus('sending')
     try {
-      await api.submitReview({
-        productid: product.id,
-        productname: product.name,
-        reviewername: f.reviewername,
-        revieweremail: f.revieweremail,
-        starrating: String(rating),
-        comment: f.comment,
-      })
+      await api.submitReview({ productId: product.id, values })
       form.reset()
+      setRating(0)
       setStatus('done')
       onDone()
     } catch (err) {
@@ -216,24 +268,74 @@ function ReviewForm({ product, onDone }) {
     }
   }
 
-  return (
-    <form onSubmit={submit} className="h-fit space-y-3 rounded-2xl border border-gold-200 bg-white/90 p-6 shadow-sm">
-      <h3 className="text-lg text-gold-700">Write a Review</h3>
-      <div className="flex gap-1 text-xl text-gold-400">
-        {Array.from({ length: 5 }, (_, n) => (
-          <button type="button" key={n} onClick={() => setRating(n + 1)} aria-label={`${n + 1} stars`}>
-            <FaStar className={n < rating ? '' : 'opacity-25'} />
-          </button>
-        ))}
+  // star rating picker – shown just before the comment field
+  const ratingPicker = (
+    <div>
+      <span className="mb-1.5 block text-xs font-medium text-ink/60">Your rating *</span>
+      <div className="flex items-center gap-3">
+        <div className="flex gap-1 text-[26px] text-gold-400" role="radiogroup" aria-label="Star rating" onMouseLeave={() => setHover(0)}>
+          {Array.from({ length: 5 }, (_, n) => (
+            <button
+              type="button"
+              key={n}
+              role="radio"
+              aria-checked={rating === n + 1}
+              aria-label={`${n + 1} star${n ? 's' : ''}`}
+              onClick={() => setRating(n + 1)}
+              onMouseEnter={() => setHover(n + 1)}
+              className="transition hover:scale-110"
+            >
+              <FaStar className={n < (hover || rating) ? '' : 'text-gold-200'} />
+            </button>
+          ))}
+        </div>
+        <span className="text-sm font-medium text-gold-700">
+          {RATING_WORDS[hover || rating] || <span className="font-normal text-ink/40">Tap to rate</span>}
+        </span>
       </div>
-      <input name="reviewername" required placeholder="Your name *" className={input} />
-      <input name="revieweremail" type="email" required placeholder="Email *" className={input} />
-      <textarea name="comment" required rows={3} placeholder="Your review *" className={input} />
-      <button disabled={status === 'sending'} className="gold-btn w-full disabled:opacity-60">
-        {status === 'sending' ? 'Submitting…' : 'Submit Review'}
-      </button>
-      {status === 'done' && <p className="text-sm text-green-700">Thank you! Your review has been submitted.</p>}
-      {status && !['sending', 'done'].includes(status) && <p className="text-sm text-red-600">{status}</p>}
+    </div>
+  )
+  const ratingAt = textFields.findIndex(isLong) // put it before the comment (or last if there is none)
+
+  return (
+    <form onSubmit={submit} className="overflow-hidden rounded-2xl border border-gold-200 bg-white shadow-sm">
+      <div className="border-b border-gold-100 bg-gradient-to-r from-gold-50 to-white px-6 py-4">
+        <h3 className="flex items-center gap-2 font-display text-lg text-gold-700"><FiEdit3 /> Write a Review</h3>
+        <p className="mt-0.5 line-clamp-1 text-xs text-ink/55">Share your experience with {product.name}</p>
+      </div>
+
+      <div className="space-y-4 p-6">
+        {loading && [44, 44, 96].map((h, n) => <div key={n} className="skeleton rounded-xl" style={{ height: h }} aria-hidden="true" />)}
+
+        {!loading && !textFields.length && (
+          <p className={`text-sm ${error ? 'text-red-600' : 'text-ink/50'}`}>{error ? errorMessage(error) : NO_DATA}</p>
+        )}
+
+
+        {!loading &&
+          textFields.map((f, i) => (
+            <Fragment key={f.name}>
+              {i === ratingAt && ratingPicker}
+              <label className="block">
+                <span className="mb-1.5 block text-xs font-medium text-ink/60">{prettyLabel(f)}{f.required && ' *'}</span>
+                {isLong(f) ? (
+                  <textarea rows={4} className={`${input} resize-none`} {...fieldProps(f)} />
+                ) : (
+                  <input className={input} {...fieldProps(f)} />
+                )}
+              </label>
+            </Fragment>
+          ))}
+        {!loading && textFields.length > 0 && ratingAt === -1 && ratingPicker}
+
+        <button disabled={status === 'sending' || loading || !textFields.length} className="gold-btn w-full disabled:opacity-60">
+          {status === 'sending' ? 'Submitting…' : <><FiSend /> Submit Review</>}
+        </button>
+        {status === 'done' && (
+          <p className="flex items-center gap-2 rounded-xl bg-green-50 px-3 py-2 text-sm text-green-700"><FiCheckCircle /> Thank you! Your review has been submitted.</p>
+        )}
+        {status && !['sending', 'done'].includes(status) && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-600">{status}</p>}
+      </div>
     </form>
   )
 }

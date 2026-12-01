@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
-import { FiChevronDown, FiHeart, FiMenu, FiSearch, FiShoppingBag, FiUser, FiX } from 'react-icons/fi'
+import { FiChevronDown, FiMenu, FiSearch, FiShoppingBag, FiX } from 'react-icons/fi'
 import logo from '../assets/logo.jpg'
 import { useCart } from '../context/CartContext'
 import { api, useApi } from '../services/api'
@@ -20,14 +20,13 @@ export default function Header() {
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
 
+  // Home + every category from the BuildFree CMS (each with its subcategory dropdown)
   const links = [
     { to: '/', label: 'Home' },
-    { to: '/shop?tag=new', label: 'New Arrivals' },
     // placeholders keep the category slots in place while the API loads
     ...(loading
-      ? [64, 88, 72].map((w) => ({ to: `skeleton-${w}`, skeleton: w }))
-      : (categories ?? []).slice(0, 5).map((c) => ({ to: `/shop/${c.slug}`, label: c.name, subs: c.subcategories }))),
-    { to: '/shop?tag=sale', label: 'Sale' },
+      ? [64, 88, 72, 80].map((w) => ({ to: `skeleton-${w}`, skeleton: w }))
+      : (categories ?? []).map((c) => ({ to: `/shop/${c.slug}`, label: c.name, subs: c.subcategories }))),
   ]
 
   const onSearch = (e) => {
@@ -52,9 +51,10 @@ export default function Header() {
           </button>
 
           <Link to="/" className="flex items-center gap-3">
-            <img src={logo} alt="Santhosh Shine" className="h-12 w-12 rounded-full ring-1 ring-gold-300 md:h-14 md:w-14" />
+            <img src={logo} alt="Santhosh Shine Jewellery" className="h-12 w-12 rounded-full ring-1 ring-gold-300 md:h-14 md:w-14" />
             <div className="hidden leading-tight whitespace-nowrap sm:block">
               <p className="gold-text font-display text-lg font-bold tracking-wider">SANTHOSH SHINE</p>
+              <p className="font-display text-[10px] tracking-[0.4em] text-gold-600">JEWELLERY</p>
             </div>
           </Link>
 
@@ -129,8 +129,6 @@ export default function Header() {
 
           <div className="flex items-center gap-4 text-xl text-gold-700">
             <button onClick={() => setSearch((s) => !s)} aria-label="Search"><FiSearch /></button>
-            <button className="hidden sm:block" aria-label="Account"><FiUser /></button>
-            <button className="hidden sm:block" aria-label="Wishlist"><FiHeart /></button>
             <Link to="/cart" className="relative" aria-label="Cart">
               <FiShoppingBag />
               {count > 0 && (

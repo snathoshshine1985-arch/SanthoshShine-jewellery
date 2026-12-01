@@ -50,7 +50,7 @@ const toReview = (r) => ({
   productId: r.data.productid,
   productName: r.data.productname,
   name: r.data.reviewername,
-  rating: Number(r.data.starrating) || 0,
+  rating: Number(r.data.StarRating ?? r.data.starrating) || 0, // stars 1–5
   text: r.data.comment,
   createdAt: r.createdAt,
 })
@@ -65,7 +65,7 @@ let cachedAt = 0
 const allProducts = () => {
   if (!productsCache || Date.now() - cachedAt > CACHE_MS) {
     cachedAt = Date.now()
-    productsCache = list('ecommerce')
+    productsCache = list('products')
       .then((rows) => rows.map(toProduct).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)))
       .catch((err) => {
         productsCache = undefined
@@ -120,7 +120,10 @@ export const api = {
   // Saves the order, then creates a Razorpay order (BuildFree) for that submission
   // -> { submissionId, total, razorpayOrderId, amount, currency, keyId }
   createPayment: (order) => http.post('', order, { params: { action: 'pay' } }).then((res) => res.data),
-  submitReview: (review) => http.post('', review, { params: { form: 'review' } }).then((res) => res.data),
+  // Review form fields from the BuildFree "reviewform" form (productId / productName are filled by the server)
+  getReviewForm: () => http.get('', { params: { form: 'reviewform' } }).then((res) => res.data.fields ?? []),
+  // { productId, values: { fieldName: value } }
+  submitReview: (review) => http.post('', review, { params: { form: 'reviewform' } }).then((res) => res.data),
 }
 
 // Tiny fetch hook: const { data, loading, error } = useApi(() => api.getProducts({ tag }), [tag])

@@ -13,7 +13,7 @@ const fieldLabel = (f) => (f.label || f.name).replace(/([a-z])([A-Z])/g, '$1 $2'
 const inputProps = (f) => {
   const key = f.name.toLowerCase()
   const props = { name: f.name, required: f.required, placeholder: f.placeholder ?? undefined }
-  if (f.type === 'EMAIL') return { ...props, type: 'email', autoComplete: 'email' }
+  if (f.type === 'EMAIL' || key.includes('email')) return { ...props, type: 'email', autoComplete: 'email' }
   if (f.type === 'NUMBER') {
     if (key.includes('phone') || key.includes('mobile')) return { ...props, type: 'tel', inputMode: 'numeric', autoComplete: 'tel', pattern: '[0-9+ ]{10,15}' }
     if (key.includes('pin')) return { ...props, inputMode: 'numeric', autoComplete: 'postal-code', pattern: '[0-9]{6}' }
@@ -103,7 +103,7 @@ export default function Checkout() {
     const customer = Object.fromEntries(new FormData(e.currentTarget))
     const contact = {
       name: pick(fields, customer, (f) => /name/i.test(f.name) && f.type === 'TEXT'),
-      email: pick(fields, customer, (f) => f.type === 'EMAIL'),
+      email: pick(fields, customer, (f) => f.type === 'EMAIL' || /email/i.test(f.name)),
       phone: pick(fields, customer, (f) => /phone|mobile/i.test(f.name)),
     }
     // Only ids and quantities are sent – the server prices the order from the CMS
@@ -136,7 +136,7 @@ export default function Checkout() {
         order_id: pay.razorpayOrderId,
         amount: pay.amount,
         currency: pay.currency,
-        name: 'Santhosh Shine',
+        name: 'Santhosh Shine Jewellery',
         description: items.map((i) => i.name).join(', '),
         image: logo,
         prefill: { name: contact.name, email: contact.email, contact: contact.phone },

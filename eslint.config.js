@@ -20,7 +20,7 @@ export default defineConfig([
   },
   // Server-side code (serverless function + Vite config) runs in Node
   {
-    files: ['api/**/*.js', 'vite.config.js'],
+    files: ['api/**/*.js', 'netlify/**/*.js', 'vite.config.js'],
     languageOptions: { globals: globals.node },
   },
 ])

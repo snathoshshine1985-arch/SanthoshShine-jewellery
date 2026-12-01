@@ -25,10 +25,11 @@ const ORDER_FORM = 'paymentform'
 // Filled in here from the cart – never typed by the customer
 const AUTO_FIELDS = ['productId', 'ProductName', 'finalpricenumber']
 
-// Your API key is valid on BuildFree's "development" environment (set BUILDFREE_ENV=production to switch)
+// BuildFree backend: production (https://api.buildfree.dev) unless BUILDFREE_ENV=development
+// (https://api-dev.buildfree.dev) is set – same default as the SDK itself.
 let sdk
 const buildfree = () =>
-  (sdk ??= new BuildFree({ apiKey: process.env.CMS_API_KEY, environment: process.env.BUILDFREE_ENV || 'development' }))
+  (sdk ??= new BuildFree({ apiKey: process.env.CMS_API_KEY, environment: process.env.BUILDFREE_ENV || 'production' }))
 
 // A BuildFree form's fields, in display order
 const getFormFields = async (formSlug) => {

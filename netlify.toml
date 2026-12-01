@@ -1,0 +1,24 @@
+# Netlify settings for the Vite site + the /api/cms function (BuildFree SDK runs on the server).
+# Set in Netlify: Site configuration -> Environment variables
+#   CMS_API_KEY = your BuildFree production key (cms_live_...)
+#   (optional) BUILDFREE_ENV = production   – production is already the default
+
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[functions]
+  node_bundler = "esbuild"
+
+# /api/cms -> the Netlify function (query string is passed through). Must come before the catch-all below.
+[[redirects]]
+  from = "/api/cms"
+  to = "/.netlify/functions/cms"
+  status = 200
+  force = true
+
+# Single-page app: let React Router handle /shop, /product/..., /checkout etc. on refresh
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
